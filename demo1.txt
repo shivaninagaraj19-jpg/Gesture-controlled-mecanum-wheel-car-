@@ -1,0 +1,296 @@
+// ============================================================
+// GESTURE CONTROLLED MECANUM WHEEL CAR
+// ESP32 + MPU6050 + ESP-NOW
+// RECEIVER / CAR CODE
+// ============================================================
+
+#include <WiFi.h>
+#include <esp_now.h>
+
+// ============================================================
+// MOTOR PIN CONFIGURATION
+// ============================================================
+
+// Front Left Motor
+#define FL_IN1  25
+#define FL_IN2  26
+
+// Front Right Motor
+#define FR_IN1  27
+#define FR_IN2  14
+
+// Rear Left Motor
+#define RL_IN1  12
+#define RL_IN2  13
+
+// Rear Right Motor
+#define RR_IN1  32
+#define RR_IN2  33
+
+// ============================================================
+// MOTOR CONTROL FUNCTIONS
+// ============================================================
+
+void frontLeft(int direction)
+{
+  if (direction == 1)
+  {
+    digitalWrite(FL_IN1, HIGH);
+    digitalWrite(FL_IN2, LOW);
+  }
+  else if (direction == -1)
+  {
+    digitalWrite(FL_IN1, LOW);
+    digitalWrite(FL_IN2, HIGH);
+  }
+  else
+  {
+    digitalWrite(FL_IN1, LOW);
+    digitalWrite(FL_IN2, LOW);
+  }
+}
+
+
+void frontRight(int direction)
+{
+  if (direction == 1)
+  {
+    digitalWrite(FR_IN1, HIGH);
+    digitalWrite(FR_IN2, LOW);
+  }
+  else if (direction == -1)
+  {
+    digitalWrite(FR_IN1, LOW);
+    digitalWrite(FR_IN2, HIGH);
+  }
+  else
+  {
+    digitalWrite(FR_IN1, LOW);
+    digitalWrite(FR_IN2, LOW);
+  }
+}
+
+
+void rearLeft(int direction)
+{
+  if (direction == 1)
+  {
+    digitalWrite(RL_IN1, HIGH);
+    digitalWrite(RL_IN2, LOW);
+  }
+  else if (direction == -1)
+  {
+    digitalWrite(RL_IN1, LOW);
+    digitalWrite(RL_IN2, HIGH);
+  }
+  else
+  {
+    digitalWrite(RL_IN1, LOW);
+    digitalWrite(RL_IN2, LOW);
+  }
+}
+
+
+void rearRight(int direction)
+{
+  if (direction == 1)
+  {
+    digitalWrite(RR_IN1, HIGH);
+    digitalWrite(RR_IN2, LOW);
+  }
+  else if (direction == -1)
+  {
+    digitalWrite(RR_IN1, LOW);
+    digitalWrite(RR_IN2, HIGH);
+  }
+  else
+  {
+    digitalWrite(RR_IN1, LOW);
+    digitalWrite(RR_IN2, LOW);
+  }
+}
+
+// ============================================================
+// MECANUM MOVEMENT FUNCTIONS
+// ============================================================
+
+// Forward
+void moveForward()
+{
+  frontLeft(1);
+  frontRight(1);
+  rearLeft(1);
+  rearRight(1);
+}
+
+// Backward
+void moveBackward()
+{
+  frontLeft(-1);
+  frontRight(-1);
+  rearLeft(-1);
+  rearRight(-1);
+}
+
+// Turn Left
+void turnLeft()
+{
+  frontLeft(-1);
+  frontRight(1);
+  rearLeft(-1);
+  rearRight(1);
+}
+
+// Turn Right
+void turnRight()
+{
+  frontLeft(1);
+  frontRight(-1);
+  rearLeft(1);
+  rearRight(-1);
+}
+
+// Move Left / Strafe
+void moveLeft()
+{
+  frontLeft(-1);
+  frontRight(1);
+  rearLeft(1);
+  rearRight(-1);
+}
+
+// Move Right / Strafe
+void moveRight()
+{
+  frontLeft(1);
+  frontRight(-1);
+  rearLeft(-1);
+  rearRight(1);
+}
+
+// Stop
+void stopCar()
+{
+  frontLeft(0);
+  frontRight(0);
+  rearLeft(0);
+  rearRight(0);
+}
+
+// ============================================================
+// DATA STRUCTURE
+// ============================================================
+
+typedef struct struct_message {
+  char command;
+} struct_message;
+
+struct_message receivedData;
+
+// ============================================================
+// ESP-NOW RECEIVE CALLBACK
+// ============================================================
+
+void OnDataRecv(
+  const esp_now_recv_info_t *info,
+  const uint8_t *incomingData,
+  int len
+)
+{
+  if (len != sizeof(receivedData))
+    return;
+
+  memcpy(&receivedData, incomingData, sizeof(receivedData));
+
+  char command = receivedData.command;
+
+  Serial.print("Received Command: ");
+  Serial.println(command);
+
+  switch (command)
+  {
+    case 'F':
+      moveForward();
+      Serial.println("FORWARD");
+      break;
+
+    case 'B':
+      moveBackward();
+      Serial.println("BACKWARD");
+      break;
+
+    case 'L':
+      turnLeft();
+      Serial.println("LEFT TURN");
+      break;
+
+    case 'R':
+      turnRight();
+      Serial.println("RIGHT TURN");
+      break;
+
+    case 'S':
+      stopCar();
+      Serial.println("STOP");
+      break;
+
+    default:
+      stopCar();
+      break;
+  }
+}
+
+// ============================================================
+// SETUP
+// ============================================================
+
+void setup()
+{
+  Serial.begin(115200);
+
+  // Motor pins
+  pinMode(FL_IN1, OUTPUT);
+  pinMode(FL_IN2, OUTPUT);
+
+  pinMode(FR_IN1, OUTPUT);
+  pinMode(FR_IN2, OUTPUT);
+
+  pinMode(RL_IN1, OUTPUT);
+  pinMode(RL_IN2, OUTPUT);
+
+  pinMode(RR_IN1, OUTPUT);
+  pinMode(RR_IN2, OUTPUT);
+
+  // Stop motors at startup
+  stopCar();
+
+  // WiFi Station mode
+  WiFi.mode(WIFI_STA);
+
+  Serial.print("Receiver MAC Address: ");
+  Serial.println(WiFi.macAddress());
+
+  // Initialize ESP-NOW
+  if (esp_now_init() != ESP_OK)
+  {
+    Serial.println("ESP-NOW initialization failed!");
+    while (1);
+  }
+
+  // Register receive callback
+  esp_now_register_recv_cb(OnDataRecv);
+
+  Serial.println("Mecanum Car Receiver Ready");
+}
+
+// ============================================================
+// LOOP
+// ============================================================
+
+void loop()
+{
+  // ESP-NOW commands are handled
+  // inside OnDataRecv()
+
+  delay(10);
+}
